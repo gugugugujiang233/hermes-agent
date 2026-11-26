@@ -169,6 +169,7 @@ function projectPatrol(tasks, details = {}) {
         // Process-heavy titles are not a trustworthy issue summary.
         const cleanTitle = plain(title.replace(/^【[^】]+】\s*/, '').replace(/^[^｜|]+[｜|]/, ''));
         const issueFull = problem ||
+            field(body, '当前事项') ||
             (!/#\d|https?:|LGTM|已合并|待上线|验证|测试|打包|HEAD/i.test(cleanTitle) ? cleanTitle : '') ||
             '待补充问题摘要';
         const stage = field(body, '跟踪分组') || title.match(/^【([^】]+)】/)?.[1] || '';

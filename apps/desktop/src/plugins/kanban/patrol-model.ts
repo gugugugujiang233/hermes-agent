@@ -216,6 +216,7 @@ export function projectPatrol(tasks: PatrolTask[], details: Record<string, Patro
 
     const issueFull =
       problem ||
+      field(body, '当前事项') ||
       (!/#\d|https?:|LGTM|已合并|待上线|验证|测试|打包|HEAD/i.test(cleanTitle) ? cleanTitle : '') ||
       '待补充问题摘要'
 
