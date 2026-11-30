@@ -1643,3 +1643,11 @@
 .patrol-current-pr { display: flex; gap: .75rem; font-size: .8125rem; }
 .patrol-current-pr a { text-decoration: underline; }
 .patrol-current-controls { display: flex; gap: .5rem; padding: .5rem 1rem 0; }
+
+.patrol-current-section { margin-top: 1rem; font-size: .875rem; line-height: 1.5; white-space: pre-wrap; }
+.patrol-current-section h3 { margin: 0 0 .35rem; font-size: .8125rem; font-weight: 600; color: var(--color-muted-foreground); }
+.patrol-current-section ul { display: grid; gap: .5rem; margin: 0; padding-left: 1.25rem; }
+.patrol-current-section a { text-decoration: underline; }
+.patrol-current-expand { font-size: .875rem; line-height: 1.5; white-space: pre-wrap; }
+.patrol-current-expand summary { cursor: pointer; text-decoration: underline; }
+.patrol-current-expand > div { margin-top: .5rem; }

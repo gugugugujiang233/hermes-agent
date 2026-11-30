@@ -415,7 +415,10 @@ function authoredField(body: string, name: string): string {
   for (const line of body.split('\n')) {
     const match = line.match(prefix)
 
-    if (!match) {continue}
+    if (!match) {
+      continue
+    }
+
     const value = line.slice(match[0].length)
 
     return (match[1] && !match[2] ? value.replace(/^\s*\*\*/, '') : value).trim()
@@ -424,46 +427,94 @@ function authoredField(body: string, name: string): string {
   return ''
 }
 
-function currentText(full: string, limit: number): { text: string; full: string } {
-  // Cropping a later negation or qualification would change the authored meaning.
-  return { full, text: Array.from(full).length <= limit ? full : '字段较长，请展开历史与技术记录查看完整内容' }
+function currentText(full: string, limit: number) {
+  // Expansion preserves qualifications that a shortened excerpt could omit.
+  return { full, text: full, expand: Array.from(full).length > limit }
+}
+
+function authoredSection(body: string, heading: string): string {
+  const pattern = new RegExp(
+    `^#{1,3}[ \t]+${heading}[ \t]*(?:\\r?\\n|$)([\\s\\S]*?)(?=^#{1,3}[ \t]+|$(?![\\s\\S]))`,
+    'm'
+  )
+
+  return body.match(pattern)?.[1].trim() ?? ''
+}
+
+function literalCurrentTitle(task: PatrolTask): string {
+  return (task.title ?? '')
+    .replace(/^【[^】]+】\s*/, '')
+    .replace(/^[^｜|\n]+[｜|]\s*/, '')
+    .trim()
+}
+
+function firstRecorded(values: string[]): string {
+  return values.find(value => value.length > 0) ?? ''
 }
 
 export function projectPatrolCurrent(task: PatrolTask) {
   const body = currentBody(task.body ?? '')
+  const authored = (name: string) => authoredField(body, name)
   const status = displayStatus(task.status, field(body, '跟踪分组') || task.title?.match(/^【([^】]+)】/)?.[1] || '')
 
-  const conclusions: Record<string, string> = {
-    受阻: '当前处理受阻，具体结论待补充',
-    处理中: '正在处理，具体结论待补充',
-    已完成: '原任务已完成，具体结论待补充',
-    待处理: '尚待处理，具体结论待补充',
-    待审核: '等待审核，具体结论待补充',
-    待上线: '等待上线，具体结论待补充',
-    观察中: '正在观察，具体结论待补充'
-  }
+  const title =
+    firstRecorded([
+      authored('看板问题'),
+      authored('当前事项'),
+      literalCurrentTitle(task),
+      authored('问题摘要'),
+      authoredSection(body, '问题描述')
+    ]) || '未记录任务标题'
 
-  const next: Record<string, string> = {
-    受阻: '待补充解除阻塞所需的下一步',
-    待审核: '等待负责人确认审核结果',
-    待上线: '确认上线安排与验证结果',
-    观察中: '确认观察结果',
-    已完成: '待确认是否仍有后续事项'
-  }
+  const sections = [
+    [
+      '问题',
+      firstRecorded([
+        authored('问题摘要'),
+        authoredSection(body, '问题描述'),
+        authored('看板问题'),
+        authored('当前事项'),
+        literalCurrentTitle(task)
+      ]) || '未记录问题说明'
+    ],
+    ['解决方案', firstRecorded([authored('解决方案摘要'), authoredSection(body, '解决方案')]) || '未记录解决方案'],
+    [
+      '卡在哪里',
+      firstRecorded([
+        authored('卡在哪里'),
+        authored('卡点'),
+        authored('还差'),
+        authored('当前结论'),
+        authoredSection(body, '验证结果'),
+        authored('下一步')
+      ]) || '未记录当前卡点'
+    ]
+  ].map(([label, full]) => ({ label, ...currentText(full, 160) }))
+
+  const shown = new Set(sections.map(section => section.full))
 
   const facts = [
-    ['当前结论', authoredField(body, '当前结论') || conclusions[status] || '当前结论待确认'],
-    ['下一步', authoredField(body, '下一步') || authoredField(body, '还差') || next[status] || '下一步待补充'],
-    ['负责方', authoredField(body, '负责方') || '负责方待确认'],
-    ['需要你', authoredField(body, '需要你') || '待明确是否需要你处理']
-  ].map(([label, full]) => ({ label, ...currentText(full, 80) }))
+    ['当前结论', authored('当前结论')],
+    ['下一步', authored('下一步') || authored('还差')],
+    ['负责方', authored('负责方')],
+    ['需要你', authored('需要你')]
+  ]
+    .filter(([, full]) => full && !shown.has(full))
+    .map(([label, full]) => ({ label, ...currentText(full, 80) }))
+
+  const review = authoredSection(body, '当前评审')
+    .split('\n')
+    .map(line => line.replace(/^\s*(?:[-*+]|\d+[.)、])\s+/, '').trim())
+    .filter(Boolean)
 
   const preamble = body.split('\n').find(line => /^\s*PR\s*[：:]/i.test(line.replace(/\*\*/g, '')))
 
   return {
-    title: currentText(authoredField(body, '看板问题') || authoredField(body, '当前事项') || '待补充问题摘要', 36),
+    title: currentText(title, 36),
     status,
+    sections,
     facts,
+    review,
     refs: references(preamble ?? '').slice(0, 1)
   }
 }
